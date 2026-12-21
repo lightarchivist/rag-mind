@@ -16,6 +16,19 @@ OPEN, CLOSE = "<think>", "</think>"
 _REASONING_NAME = re.compile(r"(reason|think|deepseek-r1|[-_:/]r1\b|qwq|magistral)", re.I)
 
 
+def is_reasoning(info: ModelInfo) -> bool:
+    """A model that thinks before it answers: Ollama says so, or its name does."""
+    return bool(info.capabilities and "thinking" in info.capabilities) or bool(_REASONING_NAME.search(info.name))
+
+
+def think_option(info: ModelInfo) -> bool | None:
+    """Ollama's `think` for an answer: True for the models Ollama knows reason, so
+    their thinking always arrives in its own field (left out of the answer), on
+    any Ollama version. None for the rest: asking a model that can't think to
+    think is an error."""
+    return True if info.capabilities and "thinking" in info.capabilities else None
+
+
 def reasons_unseparated(info: ModelInfo) -> bool:
     """A reasoning model whose thinking Ollama does NOT separate for us."""
     if info.capabilities and "thinking" in info.capabilities:

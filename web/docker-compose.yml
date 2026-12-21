@@ -8,7 +8,10 @@ services:
     mem_limit: 2g
     memswap_limit: 4g
     ports:
-      - "8000:8000"
+      # Who can open the page. Docker publishes this port past ufw, so a firewall
+      # rule can't limit it: to use RagMind on this computer only, put
+      # RAGMIND_BIND=127.0.0.1 in web/.env and run `docker compose up -d`.
+      - "${RAGMIND_BIND:-0.0.0.0}:8000:8000"
     volumes:
       - ragmind_data:/data
     environment:

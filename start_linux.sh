@@ -30,4 +30,4 @@ echo " Starting RAG-MIND web app at http://$(hostname -I | awk '{print $1}'):800
 cd web/app
 DATA_DIR="$DATA_DIR" \
 OLLAMA_BASE=http://127.0.0.1:11434 \
-uvicorn main:app --host 0.0.0.0 --port 8000
+uvicorn main:app --host "${RAGMIND_BIND:-0.0.0.0}" --port 8000

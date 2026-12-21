@@ -565,14 +565,16 @@ def answer_question(store, ollama, settings, model: ModelInfo, question, history
 
     print(c(CYAN, f"\n{short(model.name)} › "), end="", flush=True)
     hold = thinking.reasons_unseparated(model)
-    if hold:
+    reasoning = thinking.is_reasoning(model)
+    if reasoning:
         print(c(DIM, "(thinking…) "), end="", flush=True)
     t0, parts = time.time(), []
     try:
         tokens = ollama.generate_stream(model.name, prepared.prompt,
-                                        pipeline.generation_options(prepared.num_ctx))
+                                        pipeline.generation_options(prepared.num_ctx),
+                                        think=thinking.think_option(model))
         for tok in map(tidy_citations, thinking.visible(tokens, hold=hold)):
-            if hold and not parts:
+            if reasoning and not parts:
                 print()                         # answer starts on the line below "(thinking…)"
             print(tok, end="", flush=True)
             parts.append(tok)

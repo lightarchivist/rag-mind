@@ -117,7 +117,10 @@ def repair(pages: Pages, report: dict | None = None) -> Pages:
     """Undo common PDF text problems: the broken-"s" font, ligatures, split
     capitals and small-capital headings; remove eBook watermarks and download
     stamps. `report` receives the counts."""
-    whole = "".join(text for _, text in pages)
+    # Pages are joined with line breaks: a watermark that ends one page must not
+    # run into the first word of the next ("…Library of Jane DoeChapter"), or the
+    # name is never seen whole and its last word is left on every page.
+    whole = "\n".join(text for _, text in pages)
     broken = len(_BROKEN_S.findall(whole)) + len(re.findall(r"(?<=[A-Za-z]\u2212)\u2212(?![a-z])", whole))
     fix_s = broken >= BROKEN_S_MIN and broken >= 0.5 * whole.count("s")
     joinable = _split_word_test(whole)

@@ -5,6 +5,19 @@ All notable changes to RagMind. Newest first. Versions follow
 (for example rebuilding the index), MINOR for new features, PATCH for fixes.
 The web app shows the newest entry under **About**.
 
+## [3.0.10] - 2026-12-21
+
+### Fixed
+- Reasoning models such as gpt-oss could spend all their room thinking through a long question and give no answer. They now get a larger window (16,384 tokens, `RAGMIND_REASONING_CTX`), with a third of it kept free for the thinking and the answer. RagMind also asks Ollama to keep their thinking apart from the answer, and shows "thinking…" while they work.
+- An answer cut off because the model ran out of room looked finished. It now ends with a note that says so.
+- An eBook watermark that was the last text on its page left the owner's surname on every page. The whole name is now removed. If your eBooks are affected, click **Rebuild index** once.
+- The page loaded its fonts from Google's servers. The fonts now come with RagMind, so the page loads nothing from other sites and looks the same offline.
+- The user guide said a firewall can stop other devices opening RagMind. With Docker it can't, because Docker publishes its port past ufw. The guide now explains the setting that does: `RAGMIND_BIND=127.0.0.1` in `web/.env`.
+
+### Changed
+- The Docker image runs RagMind as an ordinary user instead of root. On its first start it hands an existing data volume over to that user, so nothing needs doing.
+- Documents, upload folders and local settings can no longer end up in the Docker image by accident.
+
 ## [3.0.9] - 2026-11-27
 
 ### Fixed

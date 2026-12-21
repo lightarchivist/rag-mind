@@ -28,7 +28,7 @@ from fake_ollama import FakeOllama  # noqa: E402
 
 # Never let a test talk to a real Ollama or read the user's settings.
 for var in ("OLLAMA_BASE", "LLM_MODEL", "EMBED_MODEL", "RAG_CLI_DB", "RAGMIND_CONFIG",
-            "RAGMIND_MAX_CTX", "RAGMIND_TOP_K", "RAGMIND_MIN_SCORE", "RAGMIND_GRADE",
+            "RAGMIND_MAX_CTX", "RAGMIND_REASONING_CTX", "RAGMIND_TOP_K", "RAGMIND_MIN_SCORE", "RAGMIND_GRADE",
             "RAGMIND_REWRITE", "DATA_DIR"):
     os.environ.pop(var, None)
 

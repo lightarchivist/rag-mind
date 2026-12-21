@@ -46,6 +46,7 @@ class FakeOllama:
         self.answer = "This is the answer."
         self.answers: list[str] = []        # scripted answers, consumed in order
         self.fail_generate_after = None     # tokens before a mid-stream error
+        self.done_reason = "stop"           # "length": the model ran out of room
         self.has_embed_endpoint = True      # False = old Ollama (only /api/embeddings)
         self.has_capabilities = True        # False = old Ollama (/api/show lacks it)
         self.embed_dim = DIM
@@ -156,7 +157,8 @@ class FakeOllama:
                             return
                         tok = word if i == 0 else " " + word
                         self.wfile.write((json.dumps({"response": tok, "done": False}) + "\n").encode())
-                    self.wfile.write((json.dumps({"response": "", "done": True}) + "\n").encode())
+                    self.wfile.write((json.dumps({"response": "", "done": True,
+                                                  "done_reason": fake.done_reason}) + "\n").encode())
                     return
 
                 self._not_found_page()

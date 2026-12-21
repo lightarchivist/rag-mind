@@ -11,6 +11,7 @@ ENV = {
     "llm_model": "LLM_MODEL",
     "embed_model": "EMBED_MODEL",
     "max_ctx": "RAGMIND_MAX_CTX",
+    "reasoning_ctx": "RAGMIND_REASONING_CTX",
     "top_k": "RAGMIND_TOP_K",
     "min_score": "RAGMIND_MIN_SCORE",
     "rewrite_followups": "RAGMIND_REWRITE",
@@ -28,6 +29,9 @@ class Settings:
     # Upper limit on the context window requested from Ollama. The real limit is
     # min(this, the model's own context length); bigger windows use more memory.
     max_ctx: int = 8192
+    # Reasoning models (gpt-oss, qwen3, …) think before they answer, and the
+    # thinking needs room in the same window: they get at least this much.
+    reasoning_ctx: int = 16384
     answer_reserve: int = 1024        # tokens kept free for the answer itself
     top_k: int = 6                    # passages retrieved per question
     min_score: float = 0.25           # drop passages below this cosine similarity

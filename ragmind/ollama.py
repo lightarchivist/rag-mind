@@ -20,6 +20,15 @@ class OllamaTimeout(OllamaError):
     pass
 
 
+class AnswerCutOff(OllamaError):
+    """The model filled its context window before it finished (done_reason "length")."""
+
+    def __init__(self):
+        super().__init__("The answer was cut off: the model ran out of room before it finished. "
+                         "Ask a narrower question, or give it more room with RAGMIND_REASONING_CTX "
+                         "(reasoning models) or RAGMIND_MAX_CTX.")
+
+
 class ModelNotFound(OllamaError):
     def __init__(self, model: str, installed: list[str] | None = None):
         self.model = model
@@ -214,11 +223,16 @@ class OllamaClient:
             raise OllamaError(f"Ollama error: {data['error']}")
         return data.get("response", "")
 
-    def generate_stream(self, model: str, prompt: str, options: dict | None = None) -> Iterator[str]:
-        """Yield answer tokens. Raises OllamaError if the answer stops early."""
-        resp = self._open("/api/generate", {"model": model, "prompt": prompt,
-                                            "stream": True, "options": options or {}})
-        done = False
+    def generate_stream(self, model: str, prompt: str, options: dict | None = None,
+                        think: bool | str | None = None) -> Iterator[str]:
+        """Yield answer tokens. Raises OllamaError if the answer stops early, and
+        AnswerCutOff if the model ran out of room. `think` is sent only when given:
+        True asks Ollama to keep a reasoning model's thinking in its own field."""
+        payload = {"model": model, "prompt": prompt, "stream": True, "options": options or {}}
+        if think is not None:
+            payload["think"] = think
+        resp = self._open("/api/generate", payload)
+        done = cut_off = False
         try:
             with resp:
                 for line in resp:
@@ -233,6 +247,7 @@ class OllamaClient:
                         yield tok
                     if chunk.get("done"):
                         done = True
+                        cut_off = chunk.get("done_reason") == "length"
                         break
         except (TimeoutError, socket.timeout):
             raise OllamaTimeout(self._timeout_msg()) from None
@@ -242,6 +257,8 @@ class OllamaClient:
             raise OllamaUnavailable(f"Lost connection to Ollama: {e}") from None
         if not done:
             raise OllamaError("The answer was cut off: Ollama closed the connection early.")
+        if cut_off:
+            raise AnswerCutOff()
 
 
 def _context_length(show_data: dict) -> int | None:

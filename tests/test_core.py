@@ -12,7 +12,7 @@ from conftest import write
 from ragmind import pipeline
 from ragmind.chunking import chunk_pages, chunk_text
 from ragmind.config import Settings, load_settings, save_setting
-from ragmind.extract import ExtractionError, extract_pages
+from ragmind.extract import ExtractionError, extract_pages, repair
 from ragmind.numpy_index import NumpyIndex
 from ragmind.ollama import (ModelNotFound, NotAChatModel, OllamaClient, OllamaError,
                             OllamaUnavailable, normalize)
@@ -167,6 +167,17 @@ def test_watermark_name_wrapped_onto_the_next_line(tmp_path):
     [(_, out)] = extract_pages(write(tmp_path / "book.txt", "".join(pages)), report)
     assert "Quinn" not in out and "Harbor" not in out and report["watermarks"] == 20
     assert "Chapter 7: Labels 507" in out and "508 Cisco Guide" in out and "Body 9." in out
+
+
+def test_watermark_that_ends_each_page_is_removed_whole():
+    # The watermark is the last text on every page and the next page starts with
+    # a word: the name must not run into that word and leave the surname behind.
+    pages = [(i, f"Chapter {i} text about routing on page {i}.\nFrom the Library of Quinn Harbor")
+             for i in range(1, 31)]
+    report = {}
+    out = repair(pages, report)
+    assert not any("Harbor" in text or "Quinn" in text for _, text in out)
+    assert report["watermarks"] == 30 and out[3][1].startswith("Chapter 4 text about routing")
 
 
 def test_a_word_that_often_follows_the_watermark_is_not_taken_for_a_name(tmp_path):
@@ -366,6 +377,31 @@ def test_context_window_follows_model_capped_by_setting(ollama):
     assert pipeline.context_window(client, Settings(max_ctx=8192), "qwen2.5:7b") == 8192
     assert pipeline.context_window(client, Settings(max_ctx=65536), "qwen2.5:7b") == 32768
     assert pipeline.context_window(client, Settings(max_ctx=65536), "llama3") == 8192
+
+
+def test_reasoning_models_get_a_bigger_window_and_more_room_to_answer(ollama):
+    ollama.models.append({"name": "thinker:20b", "family": "gptoss", "parameter_size": "20.9B",
+                          "capabilities": ["completion", "thinking"], "context_length": 131072, "size": 1})
+    ollama.models.append({"name": "small-thinker:4b", "family": "qwen3", "parameter_size": "4B",
+                          "capabilities": ["completion", "thinking"], "context_length": 8192, "size": 1})
+    client = OllamaClient(ollama.url)
+    s = Settings()
+    assert pipeline.context_window(client, s, "thinker:20b") == 16384
+    assert pipeline.context_window(client, Settings(reasoning_ctx=32768), "thinker:20b") == 32768
+    assert pipeline.context_window(client, Settings(max_ctx=65536), "thinker:20b") == 65536   # the larger one
+    assert pipeline.context_window(client, s, "small-thinker:4b") == 8192                     # the model's own limit
+    assert pipeline.context_window(client, s, "qwen2.5:7b") == 8192                           # not a reasoning model
+    assert pipeline.answer_room(client, s, "thinker:20b", 16384) == 16384 // 3
+    assert pipeline.answer_room(client, s, "small-thinker:4b", 8192) == 8192 // 3
+    assert pipeline.answer_room(client, s, "qwen2.5:7b", 8192) == s.answer_reserve
+    # The prompt leaves that room free, however many passages there are.
+    rows = [{"text": f"Passage {i} about the ZenithBook battery. " * 40, "source": "a.txt", "page": i,
+             "score": 0.9 - i / 1000} for i in range(60)]
+    many = Settings(top_k=60, min_score=0)
+    prepared = pipeline.prepare(client, many, "thinker:20b", "What is the battery life?", [],
+                                lambda v, n: rows[:n])
+    assert 5 < len(prepared.chunks) < 60
+    assert estimate_tokens(prepared.prompt) <= prepared.num_ctx - 16384 // 3
 
 
 def test_followup_is_rewritten_for_search_only(ollama):

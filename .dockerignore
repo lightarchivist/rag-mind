@@ -6,3 +6,22 @@ venv
 .venv
 pdf
 tests
+
+# Never let documents, indexes, test results or local settings into the image
+# (it is published on Docker Hub). The Dockerfile copies only ragmind/, web/app/
+# and CHANGELOG.md, but a stray upload folder inside web/app would go too.
+**/ragmind-data
+**/uploads
+**/page_cache
+web/app/~
+**/*.pdf
+**/*.epub
+**/*.docx
+**/index.npz
+**/index.pkl
+**/*.patch
+**/*.bundle
+**/.env
+web/docker-compose.override.yml
+ragmind-tests
+**/results

@@ -285,6 +285,33 @@ def test_force_reindex_replaces_an_indexed_file(web):
     assert len(web.get_index()) == chunks
 
 
+THINKER = {"name": "thinker:20b", "family": "gptoss", "parameter_size": "20.9B",
+           "capabilities": ["completion", "tools", "thinking"], "context_length": 131072, "size": 1}
+
+
+def test_a_reasoning_model_gets_room_to_think_and_its_thinking_kept_apart(web, ollama):
+    ollama.models.append(dict(THINKER))
+    upload(web, "a.txt", BOOK); index(web, "a.txt")
+    ollama.answer = "Fourteen hours."
+    head, answer = chat(web, "What is the ZenithBook battery life?", model="thinker:20b")
+    assert head["thinking"] is True and answer == "Fourteen hours."   # "thinking…" shown meanwhile
+    [request] = [b for b in ollama.calls("/api/generate") if b.get("stream", True)]
+    assert request["think"] is True                                   # thinking in its own field
+    assert request["options"]["num_ctx"] == 16384                     # not the usual 8,192
+    # A model that doesn't reason is asked as before: no "think", the usual window.
+    ollama.requests.clear()
+    head, _ = chat(web, "What is the ZenithBook battery life?", model="llama3")
+    [request] = [b for b in ollama.calls("/api/generate") if b.get("stream", True)]
+    assert "think" not in request and request["options"]["num_ctx"] == 8192 and "thinking" not in head
+
+
+def test_an_answer_cut_off_at_the_end_of_the_window_says_so(web, ollama):
+    upload(web, "a.txt", BOOK); index(web, "a.txt")
+    ollama.answer, ollama.done_reason = "The battery lasts", "length"
+    head, answer = chat(web, "What is the battery life?")
+    assert answer.startswith("The battery lasts") and "[ERROR: The answer was cut off" in answer
+
+
 def test_empty_answer_is_reported_as_an_error(web, ollama):
     upload(web, "a.txt", BOOK); index(web, "a.txt")
     ollama.answer = "   "

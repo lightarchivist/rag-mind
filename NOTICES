@@ -19,3 +19,10 @@ It bundles PDFium (Copyright 2014 The PDFium Authors, BSD-3-Clause) and librarie
 PDFium uses (such as FreeType, libjpeg-turbo and ICU); their licences are
 installed with the pypdfium2 package.
 URL: https://github.com/pypdfium2-team/pypdfium2
+
+DM Mono and Syne (web app: fonts)
+---------------------------------
+DM Mono: Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
+Syne: Copyright 2017 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface)
+Licence: SIL Open Font License 1.1 (web/app/static/fonts/OFL-DM-Mono.txt, OFL-Syne.txt)
+Included as Latin-only subsets in WOFF format, so the page loads no fonts from other sites.

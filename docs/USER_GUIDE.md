@@ -59,6 +59,15 @@ ollama pull nomic-embed-text     # required: used to search your documents
 
 On Linux, Ollama must accept connections from Docker: start it with
 `OLLAMA_HOST=0.0.0.0`, or set that in Ollama's systemd service. See the README.
+That also opens Ollama to the rest of your network. If you use ufw, let only
+Docker's networks in, and nothing else reaches it:
+
+```bash
+sudo ufw allow from 172.16.0.0/12 to any port 11434 proto tcp comment 'Docker to Ollama'
+```
+
+ufw keeps the rule after restarts. (If ufw is on but this rule is missing, the
+page shows *ollama offline* even though Ollama is running.)
 
 **Start:**
 
@@ -299,10 +308,23 @@ services:
 
 Then run `docker compose up -d` again.
 
+Who can open the page is set differently, in a file called `web/.env` (also not
+part of the repository):
+
+```bash
+echo "RAGMIND_BIND=127.0.0.1" > ~/GIT/rag-mind/web/.env    # this computer only
+cd ~/GIT/rag-mind/web && docker compose up -d
+```
+
+Delete the file (or set `RAGMIND_BIND=0.0.0.0`) to let other devices on your
+network in again.
+
 | Setting | Default | When to change it |
 |---|---|---|
 | `LLM_MODEL` | `llama3` | To start with your preferred model |
 | `RAGMIND_MAX_CTX` | `8192` | Summaries of many documents get thin: try `16384` if your GPU has room |
+| `RAGMIND_REASONING_CTX` | `16384` | Reasoning models (gpt-oss, qwen3, …) think in the same window as the passages. Raise it if their answers get cut off; lower it if they run out of memory |
+| `RAGMIND_BIND` | `0.0.0.0` | `127.0.0.1`: only this computer can open the page. Set it in `web/.env` (see above) |
 | `RAGMIND_TOP_K` | `6` | More passages per answer (slower, more context) |
 | `RAGMIND_MIN_SCORE` | `0.25` | Lower it if too many questions come back "not found" |
 | `RAGMIND_KEYWORDS` | `1` | `0` turns off keyword search, leaving similarity search only |
@@ -324,8 +346,12 @@ The full list is in the README.
   so they are still visible on page images, as on paper.
 - **Deleting a file** removes it, its passages and its page images.
 - **There is no login.** Anyone on your network who can open
-  `http://<this computer>:8000` can read, upload and delete documents. Use it on a
-  network you trust, or block port 8000 for other machines in your firewall.
+  `http://<this computer>:8000` can read, upload and delete documents, and see
+  page images (watermarks included). Use it on a network you trust. A firewall
+  rule won't keep others out: Docker publishes the port past ufw. To use RagMind
+  on this computer only, set `RAGMIND_BIND=127.0.0.1` in `web/.env` (section 9).
+- **The container runs as an ordinary user**, not root. The page loads nothing
+  from other sites: even its fonts come with RagMind.
 
 **Back up** your library (saves `ragmind-backup.tgz` in the current folder):
 
@@ -362,13 +388,14 @@ index** banner appears.
 
 | Problem | What to do |
 |---|---|
-| *ollama offline* at the top | Start Ollama. On Linux, make sure it listens on `0.0.0.0` (section 2). |
+| *ollama offline* at the top | Start Ollama. On Linux, make sure it listens on `0.0.0.0` and that ufw lets Docker in (section 2). |
 | *Model '…' is not installed in Ollama* | `ollama pull <model>`, then reload the page. |
 | A file indexes with *No text found* | It's a scanned PDF: run OCR first. |
 | *This information is not found…* but you know it's there | Use the document's own wording, narrow the question, or set CONTEXT (section 5). |
 | The answer quotes the wrong book or paper | Set CONTEXT to the right document, or name it in the question. |
 | Numbers look wrong | Click the source tag and use **Show page** to check the table. Try a more careful model. |
 | *The model returned no answer* | Ask again, or ask a narrower question. |
+| *The answer was cut off: the model ran out of room* | Ask a narrower question, or raise `RAGMIND_REASONING_CTX` (reasoning models) or `RAGMIND_MAX_CTX` (section 9). |
 | Answers are slow | Normal for large or reasoning models; try a smaller model. The first question after a pause also loads the model. |
 | *Rebuild index* banner | Click it once and wait; your files are re-read automatically. |
 | The page looks out of date after an update | Hard refresh: Ctrl+Shift+R. |

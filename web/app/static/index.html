@@ -12,9 +12,19 @@
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+  /* Fonts are served by RagMind itself, so the page makes no requests to other
+     sites and looks the same offline. DM Mono and Syne: SIL Open Font License
+     (static/fonts/OFL-*.txt), cut down to Latin characters. */
+  @font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 300; font-display: swap;
+               src: url('/static/fonts/dm-mono-300.woff') format('woff'); }
+  @font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 400; font-display: swap;
+               src: url('/static/fonts/dm-mono-400.woff') format('woff'); }
+  @font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 500; font-display: swap;
+               src: url('/static/fonts/dm-mono-500.woff') format('woff'); }
+  @font-face { font-family: 'Syne'; font-style: normal; font-weight: 400 800; font-display: swap;
+               src: url('/static/fonts/syne-variable.woff') format('woff'); }
+
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   /* ── Themes ──────────────────────────────────────────────────────────────

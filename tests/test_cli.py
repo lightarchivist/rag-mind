@@ -350,6 +350,18 @@ def test_empty_answer_is_an_error_and_not_saved(cli, env, ollama, monkeypatch, c
     assert "returned no answer" in out and "No history yet" in out
 
 
+def test_cli_reasoning_model_gets_think_and_a_cut_off_answer_is_reported(cli, env, ollama, monkeypatch, capsys):
+    ollama.models.append({"name": "thinker:20b", "family": "gptoss", "parameter_size": "20.9B",
+                          "capabilities": ["completion", "thinking"], "context_length": 131072, "size": 1})
+    cli.main(["add", write(env / "laptops.txt", BOOK)])
+    ollama.answer, ollama.done_reason = "The battery lasts", "length"
+    run_chat(cli, monkeypatch, ["battery?", "/history"], "--model", "thinker:20b")
+    out = capsys.readouterr().out
+    assert "(thinking…)" in out and "The answer was cut off" in out and "No history yet" in out
+    request = [b for b in ollama.calls("/api/generate") if b.get("stream", True)][-1]
+    assert request["think"] is True and request["options"]["num_ctx"] == 16384
+
+
 def test_cli_stores_titles_and_sections_and_searches_one_document(cli, env):
     write(env / "docs" / "meadow.txt", "Lattice Routing for Quiet Meadows\n\n1. Introduction\n" +
           "Relays in the meadow are quiet and slow to wake. " * 12 +

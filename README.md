@@ -6,9 +6,9 @@ Ask natural language questions across PDFs, EPUBs, books, and documents using Ll
 
 [![Licence: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-lightarchivist%2Frag--mind-blue)](https://hub.docker.com/r/lightarchivist/rag-mind)
-[![Version](https://img.shields.io/badge/version-3.0.9-green)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.0.10-green)](CHANGELOG.md)
 
-**Version 3.0.9.** See [CHANGELOG.md](CHANGELOG.md) for what's new and what was fixed in each
+**Version 3.0.10.** See [CHANGELOG.md](CHANGELOG.md) for what's new and what was fixed in each
 version. The web app shows the current version and its changes under **About**, and the CLI
 prints it with `python rag_cli.py --version`.
 
@@ -29,7 +29,7 @@ What started as a small assignment at ATU has grown into a fully functional loca
 -  Click a source to read the passage, and view the PDF page itself with its figures and diagrams
 -  Switch between any chat models installed in Ollama
 -  Index multiple documents, switch context per conversation
--  Access from any device on your local network
+-  Access from any device on your local network, or from this computer only (`RAGMIND_BIND`)
 -  100% local — nothing leaves your machine
 -  CLI and web interface included
 
@@ -71,6 +71,9 @@ docker run -p 8000:8000 \
 ```
 
 Open `http://localhost:8000`
+
+To keep it to this computer, publish the port with `-p 127.0.0.1:8000:8000`
+instead: Docker publishes ports past ufw, so a firewall rule can't limit it.
 
 ---
 
@@ -203,12 +206,14 @@ Environment variables override `~/.ragmind/config.json` (the web app reads
 | `EMBED_MODEL` | `nomic-embed-text` | Embedding model (changing it needs a rebuild) |
 | `RAG_CLI_DB` | `~/.rag_cli_db` | CLI index folder |
 | `RAGMIND_MAX_CTX` | `8192` | Largest context window to request (more = more memory) |
+| `RAGMIND_REASONING_CTX` | `16384` | Context window for reasoning models (gpt-oss, qwen3, …), whose thinking shares it with the passages |
 | `RAGMIND_TOP_K` | `6` | Passages retrieved per question |
 | `RAGMIND_MIN_SCORE` | `0.25` | Ignore passages less similar than this (unless they contain the question's distinctive words) |
 | `RAGMIND_REWRITE` | `1` | Rewrite follow-up questions before searching |
 | `RAGMIND_GRADE` | `0` | Ask the model to filter passages (more accurate, slower) |
 | `RAGMIND_KEYWORDS` | `1` | Combine similarity search with keyword search, which finds exact terms ("label 3", "UDP 646") |
 | `RAGMIND_TIMEOUT` | `600` | Seconds to wait for Ollama |
+| `RAGMIND_BIND` | `0.0.0.0` | Who can open the web page: `0.0.0.0` any device on your network, `127.0.0.1` this computer only. With Docker, set it in `web/.env` (a firewall can't limit a Docker port) |
 
 ### Upgrading from an earlier version
 

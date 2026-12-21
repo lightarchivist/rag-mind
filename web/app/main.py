@@ -411,14 +411,15 @@ def chat_stream(req: ChatRequest):
     if prepared.broad:
         header["documents"] = len({ch["source"] for ch in prepared.chunks})
     hold = thinking.reasons_unseparated(model)
-    if hold:
+    if thinking.is_reasoning(model):
         header["thinking"] = True       # the page shows "thinking…" until the answer starts
 
     def generate() -> Iterator[str]:
         yield json.dumps(header) + "\n"
         try:
             tokens = ollama.generate_stream(model.name, prepared.prompt,
-                                            pipeline.generation_options(prepared.num_ctx))
+                                            pipeline.generation_options(prepared.num_ctx),
+                                            think=thinking.think_option(model))
             yield from thinking.require_answer(map(tidy_citations, thinking.visible(tokens, hold=hold)))
         except OllamaError as e:
             yield f"\n[ERROR: {e}]"

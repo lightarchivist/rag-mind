@@ -82,8 +82,37 @@ def embed_query(client: OllamaClient, settings: Settings, text: str) -> list[flo
     return client.embed(settings.embed_model, [_prefixes(settings.embed_model)[1] + text])[0]
 
 
+def is_reasoning_model(client: OllamaClient, model: str) -> bool:
+    """Does this model think before it answers? Ollama says so in its capabilities
+    ("thinking"), or the name does (models imported from Hugging Face)."""
+    if thinking._REASONING_NAME.search(model):
+        return True
+    try:
+        return "thinking" in (client.show(model).get("capabilities") or [])
+    except OllamaError:
+        return False
+
+
 def context_window(client: OllamaClient, settings: Settings, model: str) -> int:
-    return min(client.context_length(model) or FALLBACK_CTX, settings.max_ctx)
+    """The window to request: RAGMIND_MAX_CTX, or for a reasoning model at least
+    RAGMIND_REASONING_CTX (its thinking shares the window with the passages),
+    never more than the model itself supports."""
+    limit = settings.max_ctx
+    if is_reasoning_model(client, model):
+        limit = max(limit, settings.reasoning_ctx)
+    return min(client.context_length(model) or FALLBACK_CTX, limit)
+
+
+REASONING_RESERVE = 6144    # tokens kept free for a reasoning model's thinking and answer
+
+
+def answer_room(client: OllamaClient, settings: Settings, model: str, num_ctx: int) -> int:
+    """Tokens kept free after the prompt. A reasoning model's thinking counts
+    against the same window as the answer: with the usual 1,024 tokens free, a
+    question over a table could use it all up thinking and leave no answer."""
+    if is_reasoning_model(client, model):
+        return max(settings.answer_reserve, min(REASONING_RESERVE, num_ctx // 3))
+    return settings.answer_reserve
 
 
 # Words that point back at the conversation. "there", "above", "previous",
@@ -289,13 +318,7 @@ def _reply_budget(client: OllamaClient, model: str, short_reply: int) -> int:
     """Reasoning models think before answering, so short replies need room.
     Thinking counts against num_predict, so without room the reply comes back
     empty (seen with gpt-oss, whose name gives no hint that it reasons)."""
-    if thinking._REASONING_NAME.search(model):
-        return 1024
-    try:
-        capabilities = client.show(model).get("capabilities") or []
-    except OllamaError:
-        capabilities = []
-    return 1024 if "thinking" in capabilities else short_reply
+    return 1024 if is_reasoning_model(client, model) else short_reply
 
 
 def select(results: list[dict], top_k: int, min_score: float) -> list[dict]:
@@ -984,6 +1007,7 @@ def prepare(client: OllamaClient, settings: Settings, model: str, question: str,
     number of chunks; chunk_range(key, start, stop) -> chunks in document order
     (with chunk_id). Optional: keyword_search(query, n[, key]) and titles()."""
     num_ctx = context_window(client, settings, model)
+    reserve = answer_room(client, settings, model, num_ctx)
     history = [h for h in (history or []) if h.get("q") and h.get("a")]
     keys = corpus.keys() if corpus is not None else []
     # The conversation is used only for questions that depend on it. A complete
@@ -1012,7 +1036,7 @@ def prepare(client: OllamaClient, settings: Settings, model: str, question: str,
                     ". Passages marked 'abstract' or 'conclusion' state each document's own findings. "
                     "Cover each document separately, then compare them if asked.")
         text, used, turns = P.build_prompt(question, chunks, history, num_ctx,
-                                           settings.answer_reserve, settings.history_turns, note=note,
+                                           reserve, settings.history_turns, note=note,
                                            resolved=search_query)
         return Prepared(text, used, search_query, num_ctx, turns, broad=len(names) > 1)
 
@@ -1111,7 +1135,7 @@ def prepare(client: OllamaClient, settings: Settings, model: str, question: str,
         notes.append("The question asks where a topic is covered. The passages come from different "
                      "sections, named in their labels; say which sections cover it.")
     text, used, turns = P.build_prompt(question, chunks, history, num_ctx,
-                                       settings.answer_reserve, settings.history_turns,
+                                       reserve, settings.history_turns,
                                        note="\n".join(notes), resolved=search_query)
     return Prepared(text, used, search_query, num_ctx, turns)
 
